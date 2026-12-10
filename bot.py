@@ -400,7 +400,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel_admin)]
     )
     app.add_handler(admin_conv)
-
+app.add_handler(CallbackQueryHandler(admin_callback, pattern="^admin_"))
     app.add_error_handler(error_handler)
     app.run_polling()
     # ==========================================
