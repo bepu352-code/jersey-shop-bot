@@ -386,6 +386,22 @@ def main():
     # --- Регистрация админ-панели ---
     app.add_handler(CommandHandler("admin", admin_panel))
     app.add_handler(CallbackQueryHandler(admin_callback, pattern="^admin_"))
+    # --- Регистрация админ-панели ---
+    app.add_handler(CommandHandler("admin", admin_panel))
+    app.add_handler(CallbackQueryHandler(admin_callback, pattern="^admin_"))
+    
+    admin_conv = ConversationHandler(
+        entry_points=[CallbackQueryHandler(admin_callback, pattern="^admin_add_product$")],
+        states={
+            ADD_CATEGORY: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_category)],
+            ADD_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_name)],
+            ADD_PRICE: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_price)],
+            ADD_SIZES: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_sizes)],
+            ADD_PHOTO: [MessageHandler(filters.PHOTO | filters.TEXT, add_product_photo)],
+        },
+        fallbacks=[CommandHandler("cancel", cancel_admin)]
+    )
+    app.add_handler(admin_conv)
     
     admin_conv = ConversationHandler(
         entry_points=[CallbackQueryHandler(admin_callback, pattern="^admin_add_product$")],
