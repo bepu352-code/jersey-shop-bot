@@ -389,9 +389,9 @@ def main():
 
 async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Главное меню админа"""
-    if update.effective_user.id != ADMIN_ID:
-        await update.message.reply_text("У вас нет прав для этой команды.")
-        return
+# if update.effective_user.id != ADMIN_ID:
+    # await update.message.reply_text("У вас нет прав для этой команды.")
+       # return
     
     keyboard = [
         [InlineKeyboardButton("➕ Добавить товар", callback_data="admin_add_product")],
