@@ -383,9 +383,149 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, order_details), group=0)
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_router), group=1)
     app.add_error_handler(error_handler)
+    # --- Регистрация админ-панели ---
+    app.add_handler(CommandHandler("admin", admin_panel))
+    app.add_handler(CallbackQueryHandler(admin_callback, pattern="^admin_"))
+    
+    admin_conv = ConversationHandler(
+        entry_points=[CallbackQueryHandler(admin_callback, pattern="^admin_add_product$")],
+        states={
+            ADD_CATEGORY: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_category)],
+            ADD_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_name)],
+            ADD_PRICE: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_price)],
+            ADD_SIZES: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_sizes)],
+            ADD_PHOTO: [MessageHandler(filters.PHOTO | filters.TEXT, add_product_photo)],
+        },
+        fallbacks=[CommandHandler("cancel", cancel_admin)]
+    )
+    app.add_handler(admin_conv)
 
     log.info("JERSEY SHOP bot is starting...")
     app.run_polling()
+    # ==========================================
+# АДМИН-ПАНЕЛЬ (ДОБАВЛЕНИЕ ТОВАРОВ)
+# ==========================================
+
+async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Главное меню админа"""
+    if update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("У вас нет прав для этой команды.")
+        return
+    
+    keyboard = [
+        [InlineKeyboardButton("➕ Добавить товар", callback_data="admin_add_product")],
+        [InlineKeyboardButton("📦 Список товаров", callback_data="admin_list_products")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await update.message.reply_text("🔐 *Админ-панель*\nВыберите действие:", reply_markup=reply_markup, parse_mode="Markdown")
+
+async def admin_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Обработка кнопок админки"""
+    query = update.callback_query
+    await query.answer()
+    
+    if update.effective_user.id != ADMIN_ID:
+        await query.edit_message_text("У вас нет прав.")
+        return
+
+    if query.data == "admin_add_product":
+        await query.edit_message_text("Введите *категорию* товара (например: football, basketball, baseball):", parse_mode="Markdown")
+        return ADD_CATEGORY
+    elif query.data == "admin_list_products":
+        # Здесь можно добавить вывод списка из БД
+        await query.edit_message_text("Функция просмотра товаров в разработке.")
+
+
+# --- Пошаговое добавление товара ---
+
+async def add_product_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID: return
+    category = update.message.text.lower().strip()
+    if category not in CATEGORIES:
+        await update.message.reply_text("❌ Неверная категория. Введите: football, basketball или baseball.")
+        return ADD_CATEGORY
+    
+    context.user_data['new_product'] = {'category': category}
+    await update.message.reply_text("Введите *название* товара (например: Джерси Реал Мадрид):", parse_mode="Markdown")
+    return ADD_NAME
+
+async def add_product_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID: return
+    context.user_data['new_product']['name'] = update.message.text
+    await update.message.reply_text("Введите *цену* (только число, например: 3500):", parse_mode="Markdown")
+    return ADD_PRICE
+
+async def add_product_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID: return
+    try:
+        price = int(update.message.text)
+        context.user_data['new_product']['price'] = price
+        await update.message.reply_text("Введите доступные *размеры* через запятую (например: S, M, L, XL):", parse_mode="Markdown")
+        return ADD_SIZES
+    except ValueError:
+        await update.message.reply_text("❌ Ошибка! Введите только число (например: 3500).")
+        return ADD_PRICE
+
+async def add_product_sizes(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID: return
+    sizes = update.message.text
+    context.user_data['new_product']['sizes'] = sizes
+    await update.message.reply_text("Отправьте *фото* товара (или напишите 'нет', если фото нет):")
+    return ADD_PHOTO
+
+async def add_product_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID: return
+    
+    photo_id = None
+    if update.message.photo:
+        photo_id = update.message.photo[-1].file_id
+    elif update.message.text.lower() == 'нет':
+        photo_id = None
+    else:
+        await update.message.reply_text("❌ Пожалуйста, отправьте фото или напишите 'нет'.")
+        return ADD_PHOTO
+
+    data = context.user_data['new_product']
+    data['photo_id'] = photo_id
+    
+    # --- СОХРАНЕНИЕ В БАЗУ ДАННЫХ ---
+    # ВНИМАНИЕ: Здесь вам нужно вставить вашу функцию сохранения в БД.
+    # Я написал примерный код, если у вас используется sqlite3 напрямую.
+    try:
+        import sqlite3
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        
+        # Пример SQL запроса (проверьте названия колонок в вашей БД!)
+        cursor.execute("""
+            INSERT INTO products (category, name, price, sizes, photo_id) 
+            VALUES (?, ?, ?, ?, ?)
+        """, (data['category'], data['name'], data['price'], data['sizes'], data['photo_id']))
+        
+        conn.commit()
+        conn.close()
+        
+        await update.message.reply_text(
+            f"✅ Товар успешно добавлен!\n\n"
+            f"📦 Категория: {CATEGORIES[data['category']]}\n"
+            f"🏷 Название: {data['name']}\n"
+            f"💰 Цена: {data['price']} ₽\n"
+            f"📏 Размеры: {data['sizes']}"
+        )
+    except Exception as e:
+        await update.message.reply_text(f"❌ Ошибка сохранения в БД: {e}")
+    
+    context.user_data.clear()
+    return ConversationHandler.END
+
+async def cancel_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("Действие отменено.")
+    context.user_data.clear()
+    return ConversationHandler.END
+
+# --- РЕГИСТРАЦИЯ ОБРАБОТЧИКОВ ---
+# ВАЖНО: Этот блок должен быть добавлен внутрь функции main() перед app.run_polling()
+# Если вы не знаете, куда это вставить, напишите мне, я покажу.
 
 if __name__ == "__main__":
     main()
