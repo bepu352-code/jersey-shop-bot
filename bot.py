@@ -379,6 +379,8 @@ def main():
     
             
     app.add_handler(CommandHandler("admin", admin_panel))
+    app.add_handler(CallbackQueryHandler(admin_callback, pattern="^admin_"))
+    app.add_handler(CallbackQueryHandler(add_product_category, pattern="^newcat:"))
     
 
     log.info("JERSEY SHOP bot is starting...")
