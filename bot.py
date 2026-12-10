@@ -370,20 +370,38 @@ def main():
         },
         fallbacks=[CommandHandler("cancel", lambda u, c: ConversationHandler.END)],
     )
-
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_cmd))
-    
     app.add_handler(CommandHandler("products", products_cmd))
     app.add_handler(CommandHandler("orders", orders_cmd))
+    app.add_handler(CommandHandler("hide", hide_cmd))
+    app.add_handler(CommandHandler("show", show_cmd))
     
-            
+    app.add_handler(CallbackQueryHandler(cart_callback, pattern=r"^(cartadd|cartremove):"))
+    app.add_handler(CallbackQueryHandler(checkout_callback, pattern=r"^checkout$"))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, order_details), group=0)
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_router), group=1)
+
+    # --- АДМИН-ПАНЕЛЬ ---
     app.add_handler(CommandHandler("admin", admin_panel))
     app.add_handler(CallbackQueryHandler(admin_callback, pattern="^admin_"))
     app.add_handler(CallbackQueryHandler(add_product_category, pattern="^newcat:"))
     
+    # Регистрация диалога добавления товара (для шагов ввода текста)
+    admin_conv = ConversationHandler(
+        entry_points=[CallbackQueryHandler(admin_callback, pattern="^admin_add_product$")],
+        states={
+            ADD_CATEGORY: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_category)],
+            ADD_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_name)],
+            ADD_PRICE: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_price)],
+            ADD_SIZES: [MessageHandler(filters.TEXT & ~filters.COMMAND, add_product_sizes)],
+            ADD_PHOTO: [MessageHandler(filters.PHOTO | filters.TEXT, add_product_photo)],
+        },
+        fallbacks=[CommandHandler("cancel", cancel_admin)]
+    )
+    app.add_handler(admin_conv)
 
-    log.info("JERSEY SHOP bot is starting...")
+    app.add_error_handler(error_handler)
     app.run_polling()
     # ==========================================
 # АДМИН-ПАНЕЛЬ (ДОБАВЛЕНИЕ ТОВАРОВ)
