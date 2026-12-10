@@ -384,8 +384,8 @@ def main():
 
     # --- АДМИН-ПАНЕЛЬ ---
     app.add_handler(CommandHandler("admin", admin_panel))
-    app.add_handler(CallbackQueryHandler(admin_callback, pattern="^admin_"))
-    app.add_handler(CallbackQueryHandler(add_product_category, pattern="^newcat:"))
+    
+    
     
     # Регистрация диалога добавления товара (для шагов ввода текста)
     admin_conv = ConversationHandler(
