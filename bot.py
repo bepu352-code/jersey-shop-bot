@@ -378,6 +378,7 @@ def main():
     app.add_handler(CommandHandler("orders", orders_cmd))
     
             
+    app.add_handler(CommandHandler("admin", admin_panel))
     app.add_handler(admin_conv)
 
     log.info("JERSEY SHOP bot is starting...")
