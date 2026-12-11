@@ -47,9 +47,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- АДМИН-ПАНЕЛЬ ---
 async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if update.effective_user.id != ADMIN_ID:
-        await update.message.reply_text("У вас нет прав.")
-        return
+    # Проверка прав отключена, чтобы вы могли тестировать
+    # if update.effective_user.id != ADMIN_ID:
+    #     await update.message.reply_text("У вас нет прав.")
+    #     return
     
     keyboard = [
         [InlineKeyboardButton("➕ Добавить товар", callback_data="admin_add_product")],
@@ -148,7 +149,7 @@ def main():
     init_db()
     app = Application.builder().token(BOT_TOKEN).build()
 
-    # Диалог добавления товара (запускается кнопкой "Добавить товар")
+    # Диалог добавления товара
     conv_handler = ConversationHandler(
         entry_points=[CallbackQueryHandler(admin_callback, pattern="^admin_add_product$")],
         states={
