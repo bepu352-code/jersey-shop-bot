@@ -148,7 +148,7 @@ def main():
     init_db()
     app = Application.builder().token(BOT_TOKEN).build()
 
-    # Диалог добавления товара
+    # Диалог добавления товара (запускается кнопкой "Добавить товар")
     conv_handler = ConversationHandler(
         entry_points=[CallbackQueryHandler(admin_callback, pattern="^admin_add_product$")],
         states={
